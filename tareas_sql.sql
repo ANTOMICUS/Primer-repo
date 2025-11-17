@@ -35,3 +35,4 @@ create index if not exists idx_tareas_recurso_id on tareas(recurso_id);
 create index if not exists idx_tareas_completada on tareas(completada);
 create index if not exists idx_tareas_fecha_vencimiento on tareas(fecha_vencimiento);
 
+
