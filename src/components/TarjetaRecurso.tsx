@@ -9,11 +9,14 @@ interface Props {
       type: string;
       progress: string;
       notes?: string;
+      deleted?: boolean;
     };
   };
   onUpdateProgress: (id: string, progress: string) => void;
   onUpdateNotes: (id: string, notes: string) => void;
   onDelete: (id: string) => void;
+  modoPapelera?: boolean;
+  onRestore?: (id: string) => void;
 }
 
 const icons: Record<string, JSX.Element> = {
@@ -37,7 +40,14 @@ function getProgressColor(progress: string) {
   return 'bg-gray-100 text-gray-800';
 }
 
-export default function TarjetaRecurso({ recurso, onUpdateProgress, onUpdateNotes, onDelete }: Props) {
+export default function TarjetaRecurso({
+  recurso,
+  onUpdateProgress,
+  onUpdateNotes,
+  onDelete,
+  modoPapelera,
+  onRestore,
+}: Props) {
   const { id, data } = recurso;
   const [localNotes, setLocalNotes] = useState(data.notes || '');
 
@@ -64,27 +74,45 @@ export default function TarjetaRecurso({ recurso, onUpdateProgress, onUpdateNote
             )}
           </div>
         </div>
-        <div className="flex items-center gap-4 flex-shrink-0">
-          <span className={`text-sm font-medium px-2.5 py-0.5 rounded-full ${getProgressColor(data.progress)}`}>
-            {data.progress}
-          </span>
-          <select
-            className="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
-            value={data.progress}
-            onChange={e => onUpdateProgress(id, e.target.value)}
-          >
-            <option value="Pendiente">Pendiente</option>
-            <option value="En Progreso">En Progreso</option>
-            <option value="Completado">Completado</option>
-          </select>
-          <button 
-            className="p-2 text-red-500 hover:text-red-700 hover:bg-red-100 rounded-full focus:outline-none transition-colors" 
-            title="Eliminar recurso" 
-            onClick={() => onDelete(id)}
-          >
-            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" /></svg>
-          </button>
-        </div>
+        {modoPapelera ? (
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <button
+              className="px-3 py-1 rounded-md text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              onClick={() => onRestore && onRestore(id)}
+            >
+              Restaurar
+            </button>
+            <button
+              className="px-3 py-1 rounded-md text-sm font-medium text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 focus:outline-none focus:ring-2 focus:ring-red-500"
+              title="Eliminar definitivamente"
+              onClick={() => onDelete(id)}
+            >
+              Eliminar
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-4 flex-shrink-0">
+            <span className={`text-sm font-medium px-2.5 py-0.5 rounded-full ${getProgressColor(data.progress)}`}>
+              {data.progress}
+            </span>
+            <select
+              className="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+              value={data.progress}
+              onChange={e => onUpdateProgress(id, e.target.value)}
+            >
+              <option value="Pendiente">Pendiente</option>
+              <option value="En Progreso">En Progreso</option>
+              <option value="Completado">Completado</option>
+            </select>
+            <button 
+              className="p-2 text-red-500 hover:text-red-700 hover:bg-red-100 rounded-full focus:outline-none transition-colors" 
+              title="Eliminar recurso" 
+              onClick={() => onDelete(id)}
+            >
+              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" /></svg>
+            </button>
+          </div>
+        )}
       </div>
       <div className="mt-4">
         <label htmlFor={`notes-${id}`} className="sr-only">Notas:</label>

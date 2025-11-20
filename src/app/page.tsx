@@ -11,6 +11,9 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filtroTipo, setFiltroTipo] = useState<string>("todos");
+  const [filtroProgreso, setFiltroProgreso] = useState<string>("todos");
+  const [filtroTexto, setFiltroTexto] = useState<string>("");
 
   useEffect(() => {
     (async () => {
@@ -55,6 +58,7 @@ export default function Home() {
             type: r.type,
             progress: r.progress,
             notes: r.notes ?? "",
+            deleted: !!r.deleted,
           }
         }))
       );
@@ -68,6 +72,7 @@ export default function Home() {
     const { error } = await supabase.from("recursos").insert([{
       ...data,
       notes: "",
+      deleted: false,
       user_id: userId,
       created_at: new Date().toISOString(),
     }]);
@@ -79,9 +84,50 @@ export default function Home() {
   };
 
   const handleDelete = async (id: string) => {
+    // Borrado lógico: mover a papelera
     if (!userId) return;
     setError(null);
-    const { error } = await supabase.from("recursos").delete().eq("id", id).eq("user_id", userId);
+    const { error } = await supabase
+      .from("recursos")
+      .update({
+        deleted: true,
+        deleted_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .eq("user_id", userId);
+    if (error) {
+      setError('Error moviendo recurso a la papelera: ' + error.message);
+    } else {
+      await reload();
+    }
+  };
+
+  const handleRestore = async (id: string) => {
+    if (!userId) return;
+    setError(null);
+    const { error } = await supabase
+      .from("recursos")
+      .update({
+        deleted: false,
+        deleted_at: null,
+      })
+      .eq("id", id)
+      .eq("user_id", userId);
+    if (error) {
+      setError('Error restaurando recurso: ' + error.message);
+    } else {
+      await reload();
+    }
+  };
+
+  const handleDeletePermanent = async (id: string) => {
+    if (!userId) return;
+    setError(null);
+    const { error } = await supabase
+      .from("recursos")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", userId);
     if (error) {
       setError('Error eliminando recurso: ' + error.message);
     } else {
@@ -103,7 +149,11 @@ export default function Home() {
   const handleUpdateNotes = async (id: string, notes: string) => {
     if (!userId) return;
     setError(null);
-    const { error } = await supabase.from("recursos").update({ notes }).eq("id", id).eq("user_id", userId);
+    const { error } = await supabase
+      .from("recursos")
+      .update({ notes })
+      .eq("id", id)
+      .eq("user_id", userId);
     if (error) {
       setError('Error guardando notas: ' + error.message);
     } else {
@@ -111,7 +161,23 @@ export default function Home() {
     }
   };
 
-  const [pestañaActiva, setPestañaActiva] = useState<'recursos' | 'tareas'>('recursos');
+  const recursosActivos = recursos.filter(r => !r.data.deleted);
+  const recursosEliminados = recursos.filter(r => r.data.deleted);
+
+  const recursosFiltrados = recursosActivos.filter((r) => {
+    const d = r.data;
+    if (filtroTipo !== "todos" && d.type !== filtroTipo) return false;
+    if (filtroProgreso !== "todos" && d.progress !== filtroProgreso) return false;
+    const texto = filtroTexto.trim().toLowerCase();
+    if (texto) {
+      const enTitulo = (d.title || "").toLowerCase().includes(texto);
+      const enUrl = (d.url || "").toLowerCase().includes(texto);
+      if (!enTitulo && !enUrl) return false;
+    }
+    return true;
+  });
+
+  const [pestañaActiva, setPestañaActiva] = useState<'recursos' | 'tareas' | 'papelera'>('recursos');
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -144,6 +210,16 @@ export default function Home() {
             >
               Tareas y Avisos
             </button>
+            <button
+              onClick={() => setPestañaActiva('papelera')}
+              className={`py-4 px-1 border-b-2 font-medium text-sm ${
+                pestañaActiva === 'papelera'
+                  ? 'border-indigo-500 text-indigo-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+            >
+              Papelera
+            </button>
           </nav>
         </div>
 
@@ -155,9 +231,53 @@ export default function Home() {
             <Formulario onAdd={handleAdd} loading={loading} />
             <section className="mt-8">
               <h2 className="text-xl font-semibold mb-4">Mis Recursos</h2>
-              {loading ? <Spinner /> : (
+
+              {/* Filtros */}
+              <div className="mb-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Tipo</label>
+                  <select
+                    className="w-full rounded-md border border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm p-2"
+                    value={filtroTipo}
+                    onChange={(e) => setFiltroTipo(e.target.value)}
+                  >
+                    <option value="todos">Todos</option>
+                    <option value="Video">Video</option>
+                    <option value="PDF">PDF</option>
+                    <option value="Documento">Documento</option>
+                    <option value="Otro">Otro</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Progreso</label>
+                  <select
+                    className="w-full rounded-md border border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm p-2"
+                    value={filtroProgreso}
+                    onChange={(e) => setFiltroProgreso(e.target.value)}
+                  >
+                    <option value="todos">Todos</option>
+                    <option value="Pendiente">Pendiente</option>
+                    <option value="En Progreso">En Progreso</option>
+                    <option value="Completado">Completado</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Buscar</label>
+                  <input
+                    type="text"
+                    className="w-full rounded-md border border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm p-2"
+                    placeholder="Título o URL..."
+                    value={filtroTexto}
+                    onChange={(e) => setFiltroTexto(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {loading ? (
+                <Spinner />
+              ) : (
                 <ListaRecursos
-                  recursos={recursos}
+                  recursos={recursosFiltrados}
                   onDelete={handleDelete}
                   onUpdateProgress={handleUpdateProgress}
                   onUpdateNotes={handleUpdateNotes}
@@ -165,8 +285,27 @@ export default function Home() {
               )}
             </section>
           </>
+        ) : pestañaActiva === 'tareas' ? (
+          <TareasAvisos userId={userId} recursos={recursosActivos} />
         ) : (
-          <TareasAvisos userId={userId} recursos={recursos} />
+          <section className="mt-4">
+            <h2 className="text-xl font-semibold mb-4">Papelera</h2>
+            <p className="text-sm text-gray-500 mb-2">
+              Aquí se muestran los recursos que has eliminado. Puedes restaurarlos o eliminarlos definitivamente.
+            </p>
+            {loading ? (
+              <Spinner />
+            ) : (
+              <ListaRecursos
+                recursos={recursosEliminados}
+                onDelete={handleDeletePermanent}
+                onUpdateProgress={() => { /* sin cambios de progreso en papelera */ }}
+                onUpdateNotes={handleUpdateNotes}
+                modoPapelera
+                onRestore={handleRestore}
+              />
+            )}
+          </section>
         )}
       </div>
     </div>
